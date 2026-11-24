@@ -1,0 +1,4 @@
+/* Simple professional interface, no animation or misleading status badges. */
+.block-container { max-width: 1380px; padding-top: 1.5rem; }
+h1, h2, h3 { letter-spacing: -0.02em; }
+[data-testid="stMetric"] { border: 1px solid rgba(128,128,128,.25); border-radius: 8px; padding: 14px 16px; }
