@@ -1,4 +1,144 @@
-/* Simple professional interface, no animation or misleading status badges. */
-.block-container { max-width: 1380px; padding-top: 1.5rem; }
-h1, h2, h3 { letter-spacing: -0.02em; }
-[data-testid="stMetric"] { border: 1px solid rgba(128,128,128,.25); border-radius: 8px; padding: 14px 16px; }
+
+/* ==========================================================
+   MultiSourceOracle — UI contrast and readability fixes
+   ========================================================== */
+
+:root {
+    --mso-navy: #15243b;
+    --mso-accent: #087f79;
+    --mso-accent-hover: #066560;
+    --mso-text: #16253b;
+    --mso-muted: #64748b;
+    --mso-border: #d9e1eb;
+    --mso-bg: #f5f7fb;
+    --mso-white: #ffffff;
+}
+
+/* Application */
+[data-testid="stAppViewContainer"] {
+    background-color: var(--mso-bg);
+    color: var(--mso-text);
+}
+
+[data-testid="stMainBlockContainer"] {
+    max-width: 1200px;
+    padding-top: 2rem;
+    padding-bottom: 4rem;
+}
+
+/* Sidebar */
+[data-testid="stSidebar"] {
+    background-color: var(--mso-navy);
+}
+
+[data-testid="stSidebar"] h1,
+[data-testid="stSidebar"] h2,
+[data-testid="stSidebar"] h3,
+[data-testid="stSidebar"] p,
+[data-testid="stSidebar"] label,
+[data-testid="stSidebar"] [data-testid="stMarkdownContainer"] {
+    color: #f2f6fc;
+}
+
+/* Sidebar muted text */
+[data-testid="stSidebar"] [data-testid="stCaptionContainer"] {
+    color: #c2cddd;
+}
+
+/* Sidebar input and select */
+[data-testid="stSidebar"] [data-baseweb="select"],
+[data-testid="stSidebar"] [data-baseweb="input"] {
+    background: #ffffff;
+    border-radius: 8px;
+}
+
+/* Streamlit's BaseWeb select values */
+[data-testid="stSidebar"] [data-baseweb="select"] * ,
+[data-testid="stSidebar"] [data-baseweb="input"] input {
+    color: #17243a !important;
+}
+
+[data-testid="stSidebar"] [data-baseweb="select"] svg {
+    fill: #17243a;
+}
+
+/* Code showing active earthquake ID */
+[data-testid="stSidebar"] [data-testid="stCode"] {
+    background-color: #263955;
+    border-radius: 8px;
+}
+
+[data-testid="stSidebar"] [data-testid="stCode"] code {
+    color: #ffffff !important;
+}
+
+/* Buttons */
+.stButton button {
+    border-radius: 9px;
+    min-height: 42px;
+    font-weight: 600;
+}
+
+.stButton button[kind="primary"] {
+    background-color: var(--mso-accent);
+    border-color: var(--mso-accent);
+    color: #ffffff;
+}
+
+.stButton button[kind="primary"]:hover {
+    background-color: var(--mso-accent-hover);
+    color: #ffffff;
+}
+
+.stButton button:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+/* Secondary buttons in light content */
+[data-testid="stMain"] .stButton button[kind="secondary"] {
+    background-color: #ffffff;
+    color: var(--mso-text);
+    border: 1px solid var(--mso-border);
+}
+
+/* Metric cards */
+[data-testid="stMetric"] {
+    background-color: #ffffff;
+    border: 1px solid var(--mso-border);
+    border-radius: 12px;
+    padding: 16px;
+    min-height: 112px;
+}
+
+[data-testid="stMetricValue"] {
+    color: var(--mso-text);
+}
+
+[data-testid="stMetricLabel"] {
+    color: var(--mso-muted);
+}
+
+/* Fields */
+[data-testid="stMain"] input {
+    color: var(--mso-text);
+}
+
+/* Tables */
+[data-testid="stDataFrame"] {
+    border-radius: 10px;
+    overflow: hidden;
+}
+
+/* Alerts */
+[data-testid="stAlert"] {
+    border-radius: 10px;
+}
+
+/* Small screens */
+@media (max-width: 768px) {
+    [data-testid="stMainBlockContainer"] {
+        padding-left: 1rem;
+        padding-right: 1rem;
+    }
+}
