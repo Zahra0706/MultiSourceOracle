@@ -1,8 +1,3 @@
-"""MultiSourceOracle — Streamlit earthquake analysis interface.
-
-Uses existing NLP pipeline. Blockchain page is read-only: this UI never
-approves/signs an event, submits an on-chain record or disburses funds.
-"""
 from __future__ import annotations
 
 import json
@@ -20,6 +15,7 @@ from web.components.event_selector import render_selector
 from web.components.source_viewer import render_sources
 from web.components.consensus_viewer import render_consensus
 from web.components.blockchain_viewer import render_blockchain
+from web.components.human_approval import render_human_approval
 
 st.set_page_config(
     page_title="MultiSourceOracle | Earthquake Intelligence",
@@ -38,6 +34,7 @@ SECTIONS = [
     "Séismes et analyses",
     "Sources",
     "Consensus",
+    "Human Approval",
     "Blockchain",
     "Expérimentations",
 ]
@@ -186,7 +183,7 @@ def render_overview(package: dict) -> None:
     b.metric("Documents exploitables", int(diagnostics.get("usable_documents") or 0))
     c.metric("Observations acceptées", int(diagnostics.get("accepted_observations") or 0))
 
-    left, middle, right = st.columns(3)
+    left, middle, right, approval_col = st.columns(4)
     with left:
         st.button(
             "Examiner les sources", key="open_sources",
@@ -201,6 +198,11 @@ def render_overview(package: dict) -> None:
         st.button(
             "Consulter la Blockchain", key="open_blockchain",
             use_container_width=True, on_click=navigate_to, args=("Blockchain",),
+        )
+    with approval_col:
+        st.button(
+            "Human Approval", key="open_approval",
+            use_container_width=True, on_click=navigate_to, args=("Human Approval",),
         )
 
 
@@ -300,8 +302,8 @@ with st.sidebar:
         )
     st.divider()
     st.caption(
-        "Mode Blockchain : consultation uniquement. "
-        "Aucun envoi de transaction depuis cette interface."
+        "Blockchain : consultation uniquement. "
+        "Human Approval : signature hors chaîne après authentification."
     )
 
 notice = st.session_state.pop("archive_notice", None)
@@ -361,6 +363,9 @@ if section == "Séismes et analyses":
 
 elif section == "Expérimentations":
     render_experiments()
+
+elif section == "Human Approval":
+    render_human_approval(current_package(), current_folder())
 
 else:
     package = current_package()
