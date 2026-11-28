@@ -323,9 +323,7 @@ if section == "Séismes et analyses":
         "vérifiables. La magnitude USGS identifie l'événement, "
         "mais ne constitue pas un vote indépendant."
     )
-    ollama = st.checkbox(
-        "Utiliser Ollama local pour l'extraction", value=True, key="enable_ollama"
-    )
+
     if event_id:
         st.caption(f"Événement sélectionné pour la prochaine analyse : `{event_id}`")
     else:
@@ -344,7 +342,7 @@ if section == "Séismes et analyses":
                 new_package, _proposal, folder = run_live_pipeline(
                     event_id,
                     output_root=PROJECT_ROOT / "outputs",
-                    enable_ollama=ollama,
+                    enable_ollama=True,
                 )
             set_current_package(new_package, Path(folder))
             st.success(f"Analyse terminée et enregistrée : {folder}")
