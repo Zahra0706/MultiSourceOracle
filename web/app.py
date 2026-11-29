@@ -1,3 +1,8 @@
+"""MultiSourceOracle — earthquake NLP, human approval, and local Oracle submission.
+
+The only supported blockchain write is explicitly reviewed Oracle submission
+on the local Hardhat chain; no relief payments are sent from the interface.
+"""
 from __future__ import annotations
 
 import json
@@ -16,6 +21,7 @@ from web.components.source_viewer import render_sources
 from web.components.consensus_viewer import render_consensus
 from web.components.blockchain_viewer import render_blockchain
 from web.components.human_approval import render_human_approval
+from web.components.oracle_submission import render_oracle_submission
 
 st.set_page_config(
     page_title="MultiSourceOracle | Earthquake Intelligence",
@@ -35,6 +41,7 @@ SECTIONS = [
     "Sources",
     "Consensus",
     "Human Approval",
+    "Oracle Submission",
     "Blockchain",
     "Expérimentations",
 ]
@@ -183,7 +190,7 @@ def render_overview(package: dict) -> None:
     b.metric("Documents exploitables", int(diagnostics.get("usable_documents") or 0))
     c.metric("Observations acceptées", int(diagnostics.get("accepted_observations") or 0))
 
-    left, middle, right, approval_col = st.columns(4)
+    left, middle, right, approval_col, submit_col = st.columns(5)
     with left:
         st.button(
             "Examiner les sources", key="open_sources",
@@ -203,6 +210,11 @@ def render_overview(package: dict) -> None:
         st.button(
             "Human Approval", key="open_approval",
             use_container_width=True, on_click=navigate_to, args=("Human Approval",),
+        )
+    with submit_col:
+        st.button(
+            "Oracle Submission", key="open_submission",
+            use_container_width=True, on_click=navigate_to, args=("Oracle Submission",),
         )
 
 
@@ -302,8 +314,8 @@ with st.sidebar:
         )
     st.divider()
     st.caption(
-        "Blockchain : consultation uniquement. "
-        "Human Approval : signature hors chaîne après authentification."
+        "Blockchain : consultation des contrats. "
+        "Oracle Submission : envoi local autorisé après revue et confirmation."
     )
 
 notice = st.session_state.pop("archive_notice", None)
@@ -366,6 +378,9 @@ elif section == "Expérimentations":
 
 elif section == "Human Approval":
     render_human_approval(current_package(), current_folder())
+
+elif section == "Oracle Submission":
+    render_oracle_submission(current_package(), current_folder(), PROJECT_ROOT)
 
 else:
     package = current_package()
