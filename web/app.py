@@ -23,6 +23,7 @@ from web.components.blockchain_viewer import render_blockchain
 from web.components.human_approval import render_human_approval
 from web.components.oracle_submission import render_oracle_submission
 from web.components.disaster_relief import render_disaster_relief
+from web.components.experiments_viewer import render_real_experiments
 
 st.set_page_config(
     page_title="MultiSourceOracle | Earthquake Intelligence",
@@ -376,7 +377,7 @@ if section == "Séismes et analyses":
         )
 
 elif section == "Expérimentations":
-    render_experiments()
+    render_real_experiments(PROJECT_ROOT, current_package())
 
 elif section == "Human Approval":
     render_human_approval(current_package(), current_folder())
