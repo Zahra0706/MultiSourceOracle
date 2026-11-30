@@ -59,7 +59,7 @@ class OracleSubmissionUiTests(unittest.TestCase):
     def setUp(self):
         self.ui = load_ui_module()
         self.temp = tempfile.TemporaryDirectory()
-        self.root = Path(self.temp.name)
+        self.root = Path(self.temp.name).resolve()
         self.folder = self.root / "outputs" / "events" / "eq001"
         self.folder.mkdir(parents=True)
         (self.folder / "oracle_package.json").write_text("{}")

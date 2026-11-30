@@ -22,6 +22,7 @@ from web.components.consensus_viewer import render_consensus
 from web.components.blockchain_viewer import render_blockchain
 from web.components.human_approval import render_human_approval
 from web.components.oracle_submission import render_oracle_submission
+from web.components.disaster_relief import render_disaster_relief
 
 st.set_page_config(
     page_title="MultiSourceOracle | Earthquake Intelligence",
@@ -42,6 +43,7 @@ SECTIONS = [
     "Consensus",
     "Human Approval",
     "Oracle Submission",
+    "Disaster Relief",
     "Blockchain",
     "Expérimentations",
 ]
@@ -381,6 +383,13 @@ elif section == "Human Approval":
 
 elif section == "Oracle Submission":
     render_oracle_submission(current_package(), current_folder(), PROJECT_ROOT)
+
+elif section == "Disaster Relief":
+    render_disaster_relief(
+        current_package(),
+        current_folder(),
+        PROJECT_ROOT,
+    )
 
 else:
     package = current_package()
