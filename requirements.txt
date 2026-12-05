@@ -1,0 +1,35 @@
+# MultiSourceOracle - Python 3.11
+# Version-constrained dependency manifest (pre-release draft).
+# Validate against the final Git commit and the team's tested Conda environment.
+# Exact reproducibility requires a lock/freeze of the tested environment.
+
+# Interactive application and data handling
+streamlit>=1.39,<2
+pandas>=2.2,<3
+numpy>=1.26,<3
+altair>=5,<7
+plotly>=5.24,<7
+
+# USGS, web search, news feeds and article extraction
+requests>=2.32,<3
+beautifulsoup4>=4.12,<5
+feedparser>=6.0,<7
+ddgs>=9,<11
+trafilatura>=1.12,<3
+lxml>=5,<7
+
+# PDF extraction
+PyMuPDF>=1.24,<2
+
+# Evidence approval and Ethereum interactions
+cryptography>=43,<47
+web3>=7,<8
+eth-account>=0.13,<1
+
+# Experimental analysis and validation
+scipy>=1.14,<2
+pytest>=8,<10
+
+# Research notebook
+jupyter>=1.1,<2
+ipykernel>=6.29,<8
