@@ -1,4 +1,4 @@
-# Auto-generated from the validated notebook; do not copy edits into old app.py.
+# Section from notebook cell 2
 from __future__ import annotations
 import os, re, io, json, csv, math, time, hashlib, random, tempfile, statistics, unicodedata
 from dataclasses import dataclass, asdict
@@ -36,33 +36,35 @@ except ImportError:
     gnewsdecoder = None
 
 ROOT = Path.cwd() / 'multisource_oracle_new'
-ROOT.mkdir(parents=True, exist_ok=True)
+# Directory is created only when an analysis writes outputs.
 SESSION = requests.Session()
 SESSION.headers.update({'User-Agent': 'AcademicMultiSourceOracle/1.0 (research; contact via local operator)'})
-print('Project output directory:', ROOT.resolve())
-print('Optional libraries:', {'feedparser': bool(feedparser), 'trafilatura': bool(trafilatura),
-                            'beautifulsoup4': bool(BeautifulSoup), 'pymupdf': bool(fitz), 'ddgs': bool(DDGS), 'googlenewsdecoder': bool(gnewsdecoder)})
 
+
+
+# Section from notebook cell 4
 # ---- PARAMETERS TO EDIT ----
-RUN_LIVE = False                  # True = actual Web retrieval; False = explicit synthetic laboratory example
-EVENT_ID = ''                     # e.g. paste ANY USGS event id from the search table
-ENABLE_OLLAMA = True             # only used with RUN_LIVE=True
-OLLAMA_MODEL = 'qwen2.5:3b'
+RUN_LIVE = True                  # True = actual Web retrieval; False = explicit synthetic laboratory example
+EVENT_ID = "us6000tzl3"          # e.g. paste ANY USGS event id from the search table
+ENABLE_OLLAMA = True             # Mandatory in live mode; disable request raises an error
+OLLAMA_MODEL = 'qwen3.5:4b'    # Recommended local upgrade; requires 'ollama pull qwen3.5:4b'
 OLLAMA_URL = 'http://127.0.0.1:11434'
 MAX_DISCOVERED_URLS = 60
 MAX_DOWNLOADED_DOCUMENTS = 30
 MAX_GOOGLE_NEWS_DOWNLOADS = 10  # quota for RSS candidates; reserve space for direct publisher URLs
-MAX_OLLAMA_PASSAGES = 28
+MAX_OLLAMA_PASSAGES = 16  # prioritize publishers; adjust for hardware
 MAX_PDF_PAGES = 20
 MIN_PUBLISHERS = 3
 REQUEST_TIMEOUT = 18
 MAX_DOWNLOAD_BYTES = 7_000_000
 SOURCE_PAUSE_SECONDS = 0.3
-PROGRESS_VERBOSE = False
+PROGRESS_VERBOSE = True
 TARGET_FIELDS = ('magnitude', 'depth_km')  # extensible; location/time remain event identity
 SEED = 2026
 random.seed(SEED)
 
+
+# Section from notebook cell 6
 def iso_utc(millis):
     return datetime.fromtimestamp(int(millis)/1000, timezone.utc).isoformat()
 
@@ -109,6 +111,8 @@ def search_usgs(start_date, end_date, min_magnitude=5.0, limit=30):
 # Example for a live selection (uncomment when needed):
 # display(search_usgs('2024-01-01', '2024-01-10', min_magnitude=6.0))
 
+
+# Section from notebook cell 8
 def norm(s):
     s=unicodedata.normalize('NFKD', str(s or ''))
     s=''.join(c for c in s if not unicodedata.combining(c))
@@ -128,7 +132,8 @@ def topic_variants(event):
     p=place_parts(event['place']); dt=datetime.fromisoformat(event['time_utc'])
     date_a=dt.strftime('%B %d %Y'); date_b=dt.strftime('%B %Y')
     local=p['local']; country=p['country']; mag=event.get('magnitude')
-    candidates=[f'"{local}" earthquake "{date_a}"',
+    candidates=[f'{local} {country} earthquake {date_a} {dt.strftime("%H:%M")} UTC magnitude',
+                f'"{local}" earthquake "{date_a}"',
                 f'{local} {country} earthquake {date_a} magnitude {mag}',
                 f'{local} {country} earthquake {date_b}',
                 f'{country} earthquake {date_a} magnitude {mag}',
@@ -145,15 +150,43 @@ def event_tokens(event):
             'magnitude':event.get('magnitude'),'event_id':event['event_id']}
 
 EQ_RX=re.compile(r'\b(?:earthquake|quake|seismic|tremor|shaking|temblor|séisme|terremoto|sismo|gempa|地震)\b',re.I)
-MAG_RX=re.compile(r'(?i)(?:\b(?:magnitude|mag\.?|\bM\s*|richter(?:\s+scale)?|mw)\s*(?:of|was|reached|measured|:|=|~|approximately|about)?\s*)([3-9](?:[.,]\d{1,2})?)|\b([3-9](?:[.,]\d{1,2})?)\s*(?:magnitude|on the richter scale)')
+MAG_RX=re.compile(
+    r'(?i)(?:\b(?:magnitude|mag\.?|richter(?:\s+scale)?|mw)\s*(?:of|was|reached|measured|de|:|=|~|-|approximately|about)?\s*|'
+    r'(?-i:\bM)\s*(?:of|was|reached|measured|:|=|~|-)?\s*)([3-9](?:[.,]\d{1,2})?)|'
+    r'\b([3-9](?:[.,]\d{1,2})?)(?:[\s-]+(?:magnitude|on the richter scale))'
+)
 DEPTH_RX=re.compile(r'(?i)\b(?:depth(?:\s+of)?|at\s+a\s+depth\s+of|hypocent(?:er|re))\s*(?:was|:|of|about|approximately|~|=)?\s*(\d{1,3}(?:[.,]\d{1,2})?)\s*(km|kilomet(?:er|re)s?|mi|miles?)\b')
 DATE_PATTERNS=['%B %d %Y','%B %d, %Y','%d %B %Y','%d %B, %Y','%Y-%m-%d']
 
+_FR_MONTHS = {
+    1: 'janvier', 2: 'fevrier', 3: 'mars', 4: 'avril',
+    5: 'mai', 6: 'juin', 7: 'juillet', 8: 'aout',
+    9: 'septembre', 10: 'octobre', 11: 'novembre', 12: 'decembre',
+}
+
+def _date_text_variants(d):
+    """Normalized date strings supporting padded/unpadded days, English/AP/French months, and ordinals."""
+    day_plain = str(d.day)
+    day_pad = f'{d.day:02d}'
+    day_ord = f'{d.day}{"th" if 11 <= d.day % 100 <= 13 else {1:"st",2:"nd",3:"rd"}.get(d.day % 10, "th")}'
+    months = {
+        norm(d.strftime('%B')),
+        norm(d.strftime('%b')),
+        _FR_MONTHS[d.month],
+    }
+    if d.month == 9:
+        months.add('sept')
+    forms = [f'{d.year:04d} {d.month:02d} {day_pad}', f'{d.year:04d} {d.month} {day_plain}']
+    for m in months:
+        for day_tok in (day_plain, day_pad, day_ord):
+            forms.append(f'{m} {day_tok} {d.year}')
+            forms.append(f'{day_tok} {m} {d.year}')
+            forms.append(f'{day_tok} of {m} {d.year}')
+    return list(dict.fromkeys(forms))
+
 def explicit_target_date(text, event):
-    t=norm(text); dt=datetime.fromisoformat(event['time_utc'])
-    opts=[dt.strftime('%B %d %Y'),dt.strftime('%B %d, %Y'),dt.strftime('%d %B %Y'),
-          dt.strftime('%Y-%m-%d'),dt.strftime('%b %d %Y')]
-    return any(norm(d) in t for d in opts)
+    t=norm(text); dt=datetime.fromisoformat(event['time_utc']).date()
+    return any(re.search(r'\b'+re.escape(f)+r'\b', t) for f in _date_text_variants(dt))
 
 def event_anchor(text, title, event, allow_context=False):
     combined=norm(str(title)+' '+str(text)); toks=event_tokens(event)
@@ -168,8 +201,9 @@ def event_anchor(text, title, event, allow_context=False):
         return False, 'locality_without_exact_date'
     return False, 'no_unique_event_anchor'
 
-print('Topic builder ready. Event matching requires distinctive location and exact date.')
 
+
+# Section from notebook cell 10
 def canonical_url(url):
     p=urlparse(str(url).strip())
     if p.scheme not in ('http','https') or not p.netloc: return ''
@@ -203,19 +237,6 @@ def resolve_news_article(url):
 def discover_sources(event, max_urls=MAX_DISCOVERED_URLS):
     """Collect from multiple channels; cap RSS so it cannot starve direct-web discovery."""
     queries=topic_variants(event); found={}; attempts=[]
-    if feedparser is None:
-        attempts.append({
-            "channel": "google_news_rss",
-            "status": "unavailable",
-            "error": "feedparser is not available in this Python process",
-        })
-
-    if DDGS is None:
-        attempts.append({
-            "channel": "duckduckgo",
-            "status": "unavailable",
-            "error": "ddgs is not available in this Python process",
-        })
     rss_cap=min(18,max(4,max_urls//3)); direct_cap=max_urls-rss_cap
     def save(url,title,channel,query):
         canon=canonical_url(url)
@@ -264,6 +285,8 @@ def discover_sources(event, max_urls=MAX_DISCOVERED_URLS):
     return candidates[:max_urls],attempts
 
 
+
+# Section from notebook cell 12
 BLOCKED_HOSTS={'localhost','127.0.0.1','0.0.0.0','::1'}
 def is_public_url(url):
     try:
@@ -345,9 +368,11 @@ def download_sources(candidates, limit=MAX_DOWNLOADED_DOCUMENTS):
         time.sleep(SOURCE_PAUSE_SECONDS)
     return rows
 
+
+# Section from notebook cell 14
 def split_sentences(text, max_sentences=3500):
     # splits text conservatively without requiring an external NLP model
-    parts=re.split(r'(?<=[.!?])\s+(?=[A-Z0-9"“])|(?<=\n)\s*',text or '')
+    parts=re.split(r'(?<=[.!?])\s+(?=[A-ZÀ-ÖØ-Þ0-9"“«])|(?<=\n)\s*',text or '')
     return [x.strip() for x in parts if len(x.strip())>20][:max_sentences]
 
 def quotes_from_doc(doc, event):
@@ -393,6 +418,8 @@ def quotes_from_doc(doc, event):
             (observations if not flags else rejected).append(row)
     return observations,rejected,passages
 
+
+# Section from notebook cell 16
 def ollama_health():
     try:
         r=SESSION.get(OLLAMA_URL+'/api/tags',timeout=3);r.raise_for_status()
@@ -454,7 +481,9 @@ def dedup_observations(rows):
         if key not in kept: kept[key]=o
     return list(kept.values())
 
-# EVENT-AWARE EVIDENCE VALIDATION v2 — reusable for any USGS event.
+
+# Section from notebook cell 18
+# EVENT-AWARE EVIDENCE VALIDATION - reusable for any USGS event.
 # Document identity never automatically validates every figure inside that document.
 
 EVENT_HISTORICAL_RX = re.compile(
@@ -491,15 +520,45 @@ def _target_dates(event):
     return days
 
 
+def _country_present(text, event):
+    country = norm(place_parts(event.get('place', '')).get('country', ''))
+    if not country or len(country) < 3:
+        return False
+    t = ' ' + norm(text) + ' '
+    return bool(re.search(r'\b' + re.escape(country) + r'\b', t))
+
+
+def _date_month_day_variants(d):
+    """Normalized month+day variants (without year) for passages that state the event year separately."""
+    day_plain = str(d.day)
+    day_pad = f'{d.day:02d}'
+    day_ord = f'{d.day}{"th" if 11 <= d.day % 100 <= 13 else {1:"st",2:"nd",3:"rd"}.get(d.day % 10, "th")}'
+    months = {
+        norm(d.strftime('%B')),
+        norm(d.strftime('%b')),
+        _FR_MONTHS[d.month],
+    }
+    if d.month == 9:
+        months.add('sept')
+    forms = []
+    for m in months:
+        for day_tok in (day_plain, day_pad, day_ord):
+            forms.append(f'{m} {day_tok}')
+            forms.append(f'{day_tok} {m}')
+            forms.append(f'{day_tok} of {m}')
+    return list(dict.fromkeys(forms))
+
+
 def _has_target_date(text, event, allow_adjacent=False):
     dt = datetime.fromisoformat(event['time_utc']).date()
     choices = _target_dates(event) if allow_adjacent else [dt]
     raw = norm(text)
     for d in choices:
-        forms = [f'{d.year:04d} {d.month:02d} {d.day:02d}',
-                 d.strftime('%B %d %Y'),d.strftime('%d %B %Y'),
-                 d.strftime('%b %d %Y'), d.strftime('%d %b %Y')]
-        if any(re.search(r'\b'+re.escape(norm(f))+r'\b',raw) for f in forms):
+        if any(re.search(r'\b'+re.escape(f)+r'\b', raw) for f in _date_text_variants(d)):
+            return True
+        if re.search(r'\b' + str(d.year) + r'\b', raw) and any(
+            re.search(r'\b'+re.escape(f)+r'\b', raw) for f in _date_month_day_variants(d)
+        ):
             return True
     return False
 
@@ -517,8 +576,15 @@ def _is_reference_line(sentence):
                 or s.startswith(('↑','^','[1]','[2]')))
 
 
+def _has_matching_utc_clock(text, event):
+    return any(
+        c['utc'] and _utc_clock_difference_minutes(c['hour'], c['minute'], event) <= _EVENT_TIME_TOLERANCE_MINUTES
+        for c in _clock_candidates(text)
+    )
+
+
 def document_event_identity(doc,event):
-    """Strong document-level match from specific locality + quake + exact date OR locality + event year in title.
+    """Strong document-level match from specific locality + quake + exact date OR country + exact date + UTC time.
     Country-only, vague year-only, and magnitude-only cannot confirm identity.
     """
     title=doc.get('title','') or ''
@@ -533,6 +599,8 @@ def document_event_identity(doc,event):
         return True, 'doc_title_locality_event_year'
     if _locality_present(lead,event) and lead_q and _has_target_date(lead,event):
         return True, 'doc_lead_locality_exact_date'
+    if _country_present(title+' '+lead, event) and (title_q or lead_q) and _has_target_date(title+' '+lead, event) and _has_matching_utc_clock(title+' '+lead, event):
+        return True, 'doc_country_date_exact_utc_time'
     return False,'document_identity_not_confirmed'
 
 
@@ -550,6 +618,8 @@ def _context_anchor(quote,context,title,event,document_ok,position=999):
         return False,'missing_earthquake_context'
     locality_here=_locality_present(q,event)
     locality_context=_locality_present(c,event)
+    country_here=_country_present(q,event)
+    country_context=_country_present(c,event)
     same_date=_has_target_date(q+' '+c,event,allow_adjacent=False)
     # A close date + distinctive locality is sufficient even when the title is generic.
     if locality_here and same_date:
@@ -559,6 +629,10 @@ def _context_anchor(quote,context,title,event,document_ok,position=999):
         return True,'quote_locality_in_confirmed_document'
     if locality_context and same_date and document_ok:
         return True,'local_context_date_confirmed_document'
+    if document_ok and (country_here or country_context) and same_date:
+        return True,'quote_country_date_in_confirmed_document'
+    if (country_here or country_context) and same_date and _has_matching_utc_clock(q+' '+c+' '+title, event):
+        return True,'country_date_and_utc_time_match'
     # First body sentences often say "the earthquake" after an identifying headline.
     # This is restricted to the beginning of a verified article, not archives/long sections.
     if document_ok and position < 5 and re.search(r'(?i)\b(?:the earthquake|the quake|this earthquake|the temblor)\b',q):
@@ -670,10 +744,9 @@ def ollama_extract(passages,event,max_passages=MAX_OLLAMA_PASSAGES):
             failures.append({'url':p['url'],'reason':'ollama_call_failed','detail':str(exc)[:300]})
     return out,failures
 
-print('Event-aware validation v2 loaded: document identity + claim-specific checks.')
 
 
-# ─── TWO TARGETED IMPROVEMENTS (v3) ──────────────────────────────────────────
+# ─── EVIDENCE AND PROVENANCE VALIDATION ──────────────────────────────────────────
 # A domain is not automatically an independent origin for a numerical claim.
 # Only explicit, event-specific, non-bibliographic observations may contribute.
 # Unknown editorial provenance is reported as such; independence is a policy
@@ -847,10 +920,11 @@ def ollama_extract(passages,event,max_passages=MAX_OLLAMA_PASSAGES):
         seen.add(sig);count+=1
         try:
             body={'model':OLLAMA_MODEL, 'stream':False, 'format':'json',
-                  'options':{'temperature':0,'num_ctx':4096,'num_predict':250},
+                  'options':{'temperature':0,'num_ctx':3072,'num_predict':180},
+                  'think':False,'keep_alive':'10m',
                   'messages':[{'role':'system','content':system},
                               {'role':'user','content':(
-                                   f'TARGET EVENT: {event["event_id"]}, {event["place"]}, date {event["time_utc"][:10]}\n'
+                                   f'TARGET EVENT: {event["event_id"]}, {event["place"]}, exact UTC datetime {event["time_utc"]}\n'
                                    f'CONTEXT (untrusted): {source_context[:1600]}\n'
                                    f'SOURCE_SENTENCE [0] (verbatim): {source_quote[:1500]}')} ]}
             response=SESSION.post(OLLAMA_URL+'/api/chat',json=body,timeout=120)
@@ -881,10 +955,206 @@ def ollama_extract(passages,event,max_passages=MAX_OLLAMA_PASSAGES):
 
 
 
+# TEMPORAL IDENTITY GUARD: additional validation with unchanged public APIs and JSON schemas.
+# NEVER interpret publication time as the event's occurrence time.
+# Times without an explicit UTC/GMT/Z label are not converted into UTC.
+# If a citation contains two possible occurrences, abstain instead of guessing.
 
+_TIME_RX = re.compile(
+    r'(?<![\d/:])'
+    r'(?:(?P<pre_tz>UTC|GMT|Z)\s+)?'
+    r'(?P<hh>(?:[01]?\d|2[0-3]))'
+    r'(?:\s*:\s*(?P<mm>[0-5]\d)(?:\s*:\s*[0-5]\d(?:\.\d+)?)?'
+    r'|\s*h(?:\s*(?P<hmm>[0-5]\d)(?!\d)(?:\s*(?:min\s*)?\d{1,2}(?:[.,]\d+)?\s*s)?|\b(?=\s*(?:UTC|GMT|Z)\b)))'
+    r'(?:\s*(?P<ampm>a\.?m\.?|p\.?m\.?)(?![a-z]))?'
+    r'(?:\s*(?P<post_tz>UTC|GMT|Z)\b)?',
+    re.I,
+)
+_AMPM_RX = re.compile(
+    r'(?<![\w/:])'
+    r'(?:(?P<pre_tz>UTC|GMT|Z)\s+)?'
+    r'(?P<hh>1[0-2]|0?[1-9])(?:\s*:\s*(?P<mm>[0-5]\d))?\s*'
+    r'(?P<ampm>a\.?m\.?|p\.?m\.?)(?![a-z])'
+    r'(?:\s*(?P<post_tz>UTC|GMT|Z)\b)?',
+    re.I,
+)
+_DATE_ISO_RX = re.compile(r'\b20\d{2}-\d{2}-\d{2}\b')
+_EVENT_TIME_TOLERANCE_MINUTES = 90
+
+def _clock_candidates(text):
+    """Return explicit clock mentions with UTC-only certainty. Excludes dates and dates with no clock."""
+    text = str(text or '')
+    out=[]
+    occupied=[]
+    for pattern in (_TIME_RX, _AMPM_RX):
+        for match in pattern.finditer(text):
+            if any(a < match.end() and match.start() < b for a,b in occupied):
+                continue
+            h=int(match.group('hh'))
+            mm_val=match.groupdict().get('mm') or match.groupdict().get('hmm') or 0
+            m=int(mm_val)
+            ampm=(match.groupdict().get('ampm') or '').lower().replace('.','')
+            if ampm=='pm' and h<12: h+=12
+            if ampm=='am' and h==12: h=0
+            if h>23: continue
+            tz=(match.groupdict().get('pre_tz') or match.groupdict().get('post_tz') or '').lower()
+            # An unlabelled hour is not necessarily UTC.
+            utc=tz in ('utc','gmt','z')
+            out.append({'hour':h,'minute':m,'utc':utc,'text':match.group(0)})
+            occupied.append((match.start(),match.end()))
+    return out
+
+def _utc_clock_difference_minutes(hour,minute,event):
+    target=datetime.fromisoformat(event['time_utc'].replace('Z','+00:00')).astimezone(timezone.utc)
+    actual=hour*60+minute
+    expected=target.hour*60+target.minute
+    return min(abs(actual-expected),1440-abs(actual-expected))
+
+def _temporal_claim_guard(quote, context, title, event):
+    """Conservative same-place, same-day event disambiguation.
+
+    Explicit incompatible UTC clocks reject. Unzoned clocks cannot verify identity.
+    Context with multiple competing occurrence clocks makes a clock-free quote ambiguous.
+    Clock-free claims may use exact date + specific locality + source-level identity,
+    even if USGS lists nearby same-day events. Such evidence is lower certainty.
+    """
+    q=str(quote or '')
+    c=str(context or '')
+    target_id=norm(event['event_id'])
+    if target_id and target_id in norm(q):
+        return True,'claim_contains_exact_event_id'
+    if re.search(r'(?i)\b(?:published|updated|posted|last modified|retrieved)\s+(?:at|on)\b',q):
+        return False,'publication_timestamp_not_event_timestamp'
+    qclocks=_clock_candidates(q)
+    cclocks=_clock_candidates(c)
+    tclocks=_clock_candidates(title)
+    collision=bool(event.get('_same_day_nearby_collision'))
+    # A headline can itself identify a *different* earthquake on the target day.
+    if any(x['utc'] and _utc_clock_difference_minutes(x['hour'],x['minute'],event)
+           > _EVENT_TIME_TOLERANCE_MINUTES for x in tclocks):
+        return False,'headline_utc_time_differs_from_usgs_event'
+    if collision and tclocks and not qclocks and not cclocks and not any(x['utc'] for x in tclocks):
+        return False,'headline_clock_timezone_unknown'
+    if qclocks:
+        # UTC clock in the numeric claim takes precedence over unrelated context clocks.
+        utc=[x for x in qclocks if x['utc']]
+        if utc:
+            matches=[_utc_clock_difference_minutes(x['hour'],x['minute'],event)
+                     <= _EVENT_TIME_TOLERANCE_MINUTES for x in utc]
+            if len(set(matches))>1:
+                return False,'multiple_conflicting_utc_times_in_claim'
+            if not all(matches):
+                return False,'claim_utc_time_differs_from_usgs_event'
+            return True,'claim_utc_time_matches_usgs_event'
+        # A local clock with no timezone cannot be compared safely with UTC.
+        # It may refer to a distinct event, so do not accept it on locality/date alone.
+        return False,'claim_clock_timezone_unknown'
+    # Balanced temporal policy: nearby same-day events are a caution signal, not
+    # sufficient grounds to reject a claim that has NO occurrence clock.
+    # Distinctive locality + exact date + confirmed document are still required
+    # by _PREVIOUS_CONTEXT_ANCHOR below. Do not silently turn uncertainty into certainty.
+    unique_utc={(x['hour'],x['minute']) for x in cclocks if x['utc']}
+    if len(unique_utc)>1:
+        classification={_utc_clock_difference_minutes(h,m,event)
+                        <= _EVENT_TIME_TOLERANCE_MINUTES for h,m in unique_utc}
+        if len(classification)>1:
+            return False,'context_contains_multiple_event_times'
+    if len(unique_utc)==1:
+        h,m=next(iter(unique_utc))
+        if _utc_clock_difference_minutes(h,m,event)>_EVENT_TIME_TOLERANCE_MINUTES:
+            return False,'context_utc_time_differs_from_usgs_event'
+    # When a same-day competing event exists, an unzoned contextual clock is ambiguous.
+    if collision and cclocks and not unique_utc:
+        return False,'context_clock_timezone_unknown'
+    if collision and not qclocks and not cclocks and not tclocks:
+        return True,'date_locality_only_nearby_event_exists'
+    return True,'no_explicit_time_conflict_detected'
+
+_PREVIOUS_CONTEXT_ANCHOR = _context_anchor
+
+def _context_anchor(quote,context,title,event,document_ok,position=999):
+    time_ok,time_reason=_temporal_claim_guard(quote,context,title,event)
+    if not time_ok:
+        return False,time_reason
+    ok,reason=_PREVIOUS_CONTEXT_ANCHOR(quote,context,title,event,document_ok,position)
+    if ok and time_reason=='claim_utc_time_matches_usgs_event':
+        return True,'claim_utc_time_matches_usgs_event'
+    if ok and time_reason=='date_locality_only_nearby_event_exists':
+        return True,'date_locality_only_nearby_event_exists'
+    return ok,reason
+
+def detect_nearby_same_day_events(event):
+    """One bounded USGS request checks for same-day, nearby competing events."""
+    dt=datetime.fromisoformat(event['time_utc'].replace('Z','+00:00')).astimezone(timezone.utc)
+    start=dt.date().isoformat()
+    end=(dt.date()+timedelta(days=1)).isoformat()
+    params={'format':'geojson','starttime':start,'endtime':end,
+            'latitude':event.get('latitude'),'longitude':event.get('longitude'),
+            'maxradiuskm':50,'minmagnitude':3.0,'limit':200}
+    attempt={'channel':'usgs_same_day_event_disambiguation',
+             'query':f'{start} / 50 km / M>=3', 'status':'failed'}
+    try:
+        response=SESSION.get('https://earthquake.usgs.gov/fdsnws/event/1/query',
+                             params=params,timeout=min(REQUEST_TIMEOUT,10))
+        response.raise_for_status()
+        features=response.json().get('features',[])
+        competition=[]
+        for feature in features:
+            if str(feature.get('id'))==str(event['event_id']):continue
+            properties=feature.get('properties') or {}
+            if properties.get('time') is None: continue
+            other=datetime.fromtimestamp(properties['time']/1000,timezone.utc)
+            if other.date()!=dt.date():continue
+            if abs((other-dt).total_seconds())<=_EVENT_TIME_TOLERANCE_MINUTES*60:continue
+            competition.append({'event_id':feature.get('id'),
+                                'time_utc':other.isoformat(),
+                                'magnitude':properties.get('mag')})
+        attempt.update(status='ok',results=len(features),added=len(competition))
+        return bool(competition),attempt
+    except Exception as exc:
+        attempt['error']=type(exc).__name__+': '+str(exc)[:180]
+        return False,attempt
+
+# Reuse the original extractor implementation, now guarded via _context_anchor.
+# No duplicate vote is added when both regex and Ollama find the same sentence.
+
+_PREVIOUS_OLLAMA_EXTRACT = ollama_extract
+
+def ollama_extract(passages,event,max_passages=MAX_OLLAMA_PASSAGES):
+    """Mandatory Ollama extraction with time-screened, publisher-diverse shortlist."""
+    if not ENABLE_OLLAMA:
+        raise RuntimeError('Ollama is required; ENABLE_OLLAMA must remain True.')
+    # Favor the first admissible passage from distinct publishers and keep the budget bounded.
+    usable=[]
+    for p in passages:
+        good,reason=_context_anchor(p.get('quote',''),p.get('passage',''),
+                                     p.get('source_title',''),event,True)
+        if p.get('anchor_ok') and good:
+            usable.append(p)
+    def ranking(p):
+        quote=str(p.get('quote',''))
+        explicit=_clock_candidates(quote)
+        return (not bool(explicit and any(x['utc'] for x in explicit)),
+                -int(bool(_has_target_date(quote,event))),-int(bool(_locality_present(quote,event))))
+    usable.sort(key=ranking)
+    # Round-robin across publishers, avoiding 16 calls to a single outlet.
+    grouped=defaultdict(list)
+    for p in usable: grouped[p.get('publisher','unknown')].append(p)
+    ordered=[]
+    while grouped and len(ordered)<max_passages:
+        for name in list(grouped):
+            ordered.append(grouped[name].pop(0))
+            if not grouped[name]: del grouped[name]
+            if len(ordered)>=max_passages: break
+    return _PREVIOUS_OLLAMA_EXTRACT(ordered,event,max_passages=max_passages)
+
+
+
+
+# Section from notebook cell 20
 
 FIELD_TOLERANCE={'magnitude':0.35, 'depth_km':10.}
-MIN_CONFIDENCE=0.75
+MIN_CONFIDENCE=0.80
 
 
 def aggregate_field(observations,field,min_publishers=MIN_PUBLISHERS):
@@ -963,6 +1233,8 @@ def overall_decision(consensus,mode='LIVE'):
             'confidence_definition':'heuristic_not_calibrated_probability'}
 
 
+
+# Section from notebook cell 22
 def baseline_predictions(values, tolerance=0.2):
     values=[float(v) for v in values]
     if not values: return {}
@@ -996,6 +1268,8 @@ def experiment_suite(seed=SEED, trials=150):
 
 
 
+
+# Section from notebook cell 24
 def write_jsonl(path,rows):
     path=Path(path); path.parent.mkdir(parents=True,exist_ok=True)
     with open(path,'w',encoding='utf-8') as f:
@@ -1045,7 +1319,8 @@ def make_package(event,candidates,attempts,docs,accepted,rejected,passages,llm_o
                  'source_independence':'editorial independence and known measurement origins recorded separately; unknown origins must never be counted as independently measured',
                  'llm_evidence':'sentence_id selects an exact original source sentence, verified numeric field; LLM generated quotes not used',
                  'score':'heuristic; not calibrated; journalistic evidence is not official measurement',
-                 'limitations':'incomplete web coverage; syndication and source dependence require audit'}}
+                 'limitations':'incomplete web coverage; syndication and source dependence require audit; clock-free articles may refer to a different same-day nearby event',
+                 'temporal_identity_policy':'explicit contradictory UTC occurrence times are rejected; absent time is allowed only with prior document and claim anchoring; nearby same-day USGS events are flagged but not an automatic rejection'}}
     proposal={'schema_version':'1.1.0','event_id':event['event_id'],'event_time_utc':event['time_utc'],
               'location':event['place'],'official_magnitude':event.get('magnitude'),
               'textual_magnitude':fields['magnitude']['value'],
@@ -1061,18 +1336,25 @@ def make_package(event,candidates,attempts,docs,accepted,rejected,passages,llm_o
 def run_live_pipeline(event_id, *, output_root=None, enable_ollama=None):
     if not isinstance(event_id, str) or not re.fullmatch(r'[A-Za-z0-9_\-]{5,80}', event_id.strip()):
         raise ValueError('A valid USGS event ID is required')
+    if enable_ollama is False or not ENABLE_OLLAMA:
+        raise ValueError('Ollama is required for live processing: set enable_ollama=True.')
+    health=ollama_health()
+    if not health.get('model_available'):
+        raise RuntimeError('Ollama is required, but the server or model '+OLLAMA_MODEL+' is unavailable: '+str(health.get('error')))
     event=fetch_usgs(event_id.strip())
+    has_collision,temporal_attempt=detect_nearby_same_day_events(event)
+    event['_same_day_nearby_collision']=has_collision
     candidates,attempts=discover_sources(event)
+    attempts.append(temporal_attempt)
     docs=download_sources(candidates)
     accepted=[];rejected=[];passages=[]
     for d in docs:
         a,r,p=quotes_from_doc(d,event)
         accepted.extend(a);rejected.extend(r);passages.extend(p)
     llm_out=[];llm_errors=[]
-    if ENABLE_OLLAMA if enable_ollama is None else bool(enable_ollama):
-        llm_out,llm_errors=ollama_extract(passages,event)
-        accepted.extend(llm_out)
-    else: llm_errors=[{'reason':'ollama_disabled_by_user'}]
+    llm_out,llm_errors=ollama_extract(passages,event)
+    accepted.extend(llm_out)
+    event.pop('_same_day_nearby_collision',None)
     package,proposal=make_package(event,candidates,attempts,docs,accepted,rejected,passages,llm_out,llm_errors,'LIVE')
     destination=Path(output_root) if output_root is not None else ROOT
     folder=destination/'events'/event['event_id'];folder.mkdir(parents=True,exist_ok=True)

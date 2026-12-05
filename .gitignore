@@ -113,3 +113,8 @@ tmp/
 temp/
 *.tmp
 *.bak
+
+
+.streamlit/secrets.toml
+**/*private*.pem
+**/approval.json
