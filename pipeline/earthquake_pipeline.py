@@ -150,15 +150,43 @@ def event_tokens(event):
             'magnitude':event.get('magnitude'),'event_id':event['event_id']}
 
 EQ_RX=re.compile(r'\b(?:earthquake|quake|seismic|tremor|shaking|temblor|séisme|terremoto|sismo|gempa|地震)\b',re.I)
-MAG_RX=re.compile(r'(?i)(?:\b(?:magnitude|mag\.?|\bM\s*|richter(?:\s+scale)?|mw)\s*(?:of|was|reached|measured|:|=|~|approximately|about)?\s*)([3-9](?:[.,]\d{1,2})?)|\b([3-9](?:[.,]\d{1,2})?)\s*(?:magnitude|on the richter scale)')
+MAG_RX=re.compile(
+    r'(?i)(?:\b(?:magnitude|mag\.?|richter(?:\s+scale)?|mw)\s*(?:of|was|reached|measured|de|:|=|~|-|approximately|about)?\s*|'
+    r'(?-i:\bM)\s*(?:of|was|reached|measured|:|=|~|-)?\s*)([3-9](?:[.,]\d{1,2})?)|'
+    r'\b([3-9](?:[.,]\d{1,2})?)(?:[\s-]+(?:magnitude|on the richter scale))'
+)
 DEPTH_RX=re.compile(r'(?i)\b(?:depth(?:\s+of)?|at\s+a\s+depth\s+of|hypocent(?:er|re))\s*(?:was|:|of|about|approximately|~|=)?\s*(\d{1,3}(?:[.,]\d{1,2})?)\s*(km|kilomet(?:er|re)s?|mi|miles?)\b')
 DATE_PATTERNS=['%B %d %Y','%B %d, %Y','%d %B %Y','%d %B, %Y','%Y-%m-%d']
 
+_FR_MONTHS = {
+    1: 'janvier', 2: 'fevrier', 3: 'mars', 4: 'avril',
+    5: 'mai', 6: 'juin', 7: 'juillet', 8: 'aout',
+    9: 'septembre', 10: 'octobre', 11: 'novembre', 12: 'decembre',
+}
+
+def _date_text_variants(d):
+    """Normalized date strings supporting padded/unpadded days, English/AP/French months, and ordinals."""
+    day_plain = str(d.day)
+    day_pad = f'{d.day:02d}'
+    day_ord = f'{d.day}{"th" if 11 <= d.day % 100 <= 13 else {1:"st",2:"nd",3:"rd"}.get(d.day % 10, "th")}'
+    months = {
+        norm(d.strftime('%B')),
+        norm(d.strftime('%b')),
+        _FR_MONTHS[d.month],
+    }
+    if d.month == 9:
+        months.add('sept')
+    forms = [f'{d.year:04d} {d.month:02d} {day_pad}', f'{d.year:04d} {d.month} {day_plain}']
+    for m in months:
+        for day_tok in (day_plain, day_pad, day_ord):
+            forms.append(f'{m} {day_tok} {d.year}')
+            forms.append(f'{day_tok} {m} {d.year}')
+            forms.append(f'{day_tok} of {m} {d.year}')
+    return list(dict.fromkeys(forms))
+
 def explicit_target_date(text, event):
-    t=norm(text); dt=datetime.fromisoformat(event['time_utc'])
-    opts=[dt.strftime('%B %d %Y'),dt.strftime('%B %d, %Y'),dt.strftime('%d %B %Y'),
-          dt.strftime('%Y-%m-%d'),dt.strftime('%b %d %Y')]
-    return any(norm(d) in t for d in opts)
+    t=norm(text); dt=datetime.fromisoformat(event['time_utc']).date()
+    return any(re.search(r'\b'+re.escape(f)+r'\b', t) for f in _date_text_variants(dt))
 
 def event_anchor(text, title, event, allow_context=False):
     combined=norm(str(title)+' '+str(text)); toks=event_tokens(event)
@@ -344,7 +372,7 @@ def download_sources(candidates, limit=MAX_DOWNLOADED_DOCUMENTS):
 # Section from notebook cell 14
 def split_sentences(text, max_sentences=3500):
     # splits text conservatively without requiring an external NLP model
-    parts=re.split(r'(?<=[.!?])\s+(?=[A-Z0-9"“])|(?<=\n)\s*',text or '')
+    parts=re.split(r'(?<=[.!?])\s+(?=[A-ZÀ-ÖØ-Þ0-9"“«])|(?<=\n)\s*',text or '')
     return [x.strip() for x in parts if len(x.strip())>20][:max_sentences]
 
 def quotes_from_doc(doc, event):
@@ -492,15 +520,45 @@ def _target_dates(event):
     return days
 
 
+def _country_present(text, event):
+    country = norm(place_parts(event.get('place', '')).get('country', ''))
+    if not country or len(country) < 3:
+        return False
+    t = ' ' + norm(text) + ' '
+    return bool(re.search(r'\b' + re.escape(country) + r'\b', t))
+
+
+def _date_month_day_variants(d):
+    """Normalized month+day variants (without year) for passages that state the event year separately."""
+    day_plain = str(d.day)
+    day_pad = f'{d.day:02d}'
+    day_ord = f'{d.day}{"th" if 11 <= d.day % 100 <= 13 else {1:"st",2:"nd",3:"rd"}.get(d.day % 10, "th")}'
+    months = {
+        norm(d.strftime('%B')),
+        norm(d.strftime('%b')),
+        _FR_MONTHS[d.month],
+    }
+    if d.month == 9:
+        months.add('sept')
+    forms = []
+    for m in months:
+        for day_tok in (day_plain, day_pad, day_ord):
+            forms.append(f'{m} {day_tok}')
+            forms.append(f'{day_tok} {m}')
+            forms.append(f'{day_tok} of {m}')
+    return list(dict.fromkeys(forms))
+
+
 def _has_target_date(text, event, allow_adjacent=False):
     dt = datetime.fromisoformat(event['time_utc']).date()
     choices = _target_dates(event) if allow_adjacent else [dt]
     raw = norm(text)
     for d in choices:
-        forms = [f'{d.year:04d} {d.month:02d} {d.day:02d}',
-                 d.strftime('%B %d %Y'),d.strftime('%d %B %Y'),
-                 d.strftime('%b %d %Y'), d.strftime('%d %b %Y')]
-        if any(re.search(r'\b'+re.escape(norm(f))+r'\b',raw) for f in forms):
+        if any(re.search(r'\b'+re.escape(f)+r'\b', raw) for f in _date_text_variants(d)):
+            return True
+        if re.search(r'\b' + str(d.year) + r'\b', raw) and any(
+            re.search(r'\b'+re.escape(f)+r'\b', raw) for f in _date_month_day_variants(d)
+        ):
             return True
     return False
 
@@ -518,8 +576,15 @@ def _is_reference_line(sentence):
                 or s.startswith(('↑','^','[1]','[2]')))
 
 
+def _has_matching_utc_clock(text, event):
+    return any(
+        c['utc'] and _utc_clock_difference_minutes(c['hour'], c['minute'], event) <= _EVENT_TIME_TOLERANCE_MINUTES
+        for c in _clock_candidates(text)
+    )
+
+
 def document_event_identity(doc,event):
-    """Strong document-level match from specific locality + quake + exact date OR locality + event year in title.
+    """Strong document-level match from specific locality + quake + exact date OR country + exact date + UTC time.
     Country-only, vague year-only, and magnitude-only cannot confirm identity.
     """
     title=doc.get('title','') or ''
@@ -534,6 +599,8 @@ def document_event_identity(doc,event):
         return True, 'doc_title_locality_event_year'
     if _locality_present(lead,event) and lead_q and _has_target_date(lead,event):
         return True, 'doc_lead_locality_exact_date'
+    if _country_present(title+' '+lead, event) and (title_q or lead_q) and _has_target_date(title+' '+lead, event) and _has_matching_utc_clock(title+' '+lead, event):
+        return True, 'doc_country_date_exact_utc_time'
     return False,'document_identity_not_confirmed'
 
 
@@ -551,6 +618,8 @@ def _context_anchor(quote,context,title,event,document_ok,position=999):
         return False,'missing_earthquake_context'
     locality_here=_locality_present(q,event)
     locality_context=_locality_present(c,event)
+    country_here=_country_present(q,event)
+    country_context=_country_present(c,event)
     same_date=_has_target_date(q+' '+c,event,allow_adjacent=False)
     # A close date + distinctive locality is sufficient even when the title is generic.
     if locality_here and same_date:
@@ -560,6 +629,10 @@ def _context_anchor(quote,context,title,event,document_ok,position=999):
         return True,'quote_locality_in_confirmed_document'
     if locality_context and same_date and document_ok:
         return True,'local_context_date_confirmed_document'
+    if document_ok and (country_here or country_context) and same_date:
+        return True,'quote_country_date_in_confirmed_document'
+    if (country_here or country_context) and same_date and _has_matching_utc_clock(q+' '+c+' '+title, event):
+        return True,'country_date_and_utc_time_match'
     # First body sentences often say "the earthquake" after an identifying headline.
     # This is restricted to the beginning of a verified article, not archives/long sections.
     if document_ok and position < 5 and re.search(r'(?i)\b(?:the earthquake|the quake|this earthquake|the temblor)\b',q):
@@ -888,10 +961,23 @@ def ollama_extract(passages,event,max_passages=MAX_OLLAMA_PASSAGES):
 # If a citation contains two possible occurrences, abstain instead of guessing.
 
 _TIME_RX = re.compile(
-    r'(?<![\d/])(?P<hh>(?:[01]?\d|2[0-3]))\s*(?::(?P<mm>[0-5]\d)|h(?P<hmm>[0-5]\d)?)\s*'
-    r'(?P<suffix>UTC|GMT|Z|a\.?m\.?|p\.?m\.?)?\b', re.I)
-_AMPM_RX = re.compile(r'(?<!\w)(?P<hh>1[0-2]|0?[1-9])(?:\:(?P<mm>[0-5]\d))?\s*'
-    r'(?P<suffix>a\.?m\.?|p\.?m\.?)\b',re.I)
+    r'(?<![\d/:])'
+    r'(?:(?P<pre_tz>UTC|GMT|Z)\s+)?'
+    r'(?P<hh>(?:[01]?\d|2[0-3]))'
+    r'(?:\s*:\s*(?P<mm>[0-5]\d)(?:\s*:\s*[0-5]\d(?:\.\d+)?)?'
+    r'|\s*h(?:\s*(?P<hmm>[0-5]\d)(?!\d)(?:\s*(?:min\s*)?\d{1,2}(?:[.,]\d+)?\s*s)?|\b(?=\s*(?:UTC|GMT|Z)\b)))'
+    r'(?:\s*(?P<ampm>a\.?m\.?|p\.?m\.?)(?![a-z]))?'
+    r'(?:\s*(?P<post_tz>UTC|GMT|Z)\b)?',
+    re.I,
+)
+_AMPM_RX = re.compile(
+    r'(?<![\w/:])'
+    r'(?:(?P<pre_tz>UTC|GMT|Z)\s+)?'
+    r'(?P<hh>1[0-2]|0?[1-9])(?:\s*:\s*(?P<mm>[0-5]\d))?\s*'
+    r'(?P<ampm>a\.?m\.?|p\.?m\.?)(?![a-z])'
+    r'(?:\s*(?P<post_tz>UTC|GMT|Z)\b)?',
+    re.I,
+)
 _DATE_ISO_RX = re.compile(r'\b20\d{2}-\d{2}-\d{2}\b')
 _EVENT_TIME_TOLERANCE_MINUTES = 90
 
@@ -904,13 +990,16 @@ def _clock_candidates(text):
         for match in pattern.finditer(text):
             if any(a < match.end() and match.start() < b for a,b in occupied):
                 continue
-            h=int(match.group('hh')); m=int(match.group('mm') or match.groupdict().get('hmm') or 0)
-            suffix=(match.group('suffix') or '').lower().replace('.','')
-            if suffix=='pm' and h<12: h+=12
-            if suffix=='am' and h==12: h=0
+            h=int(match.group('hh'))
+            mm_val=match.groupdict().get('mm') or match.groupdict().get('hmm') or 0
+            m=int(mm_val)
+            ampm=(match.groupdict().get('ampm') or '').lower().replace('.','')
+            if ampm=='pm' and h<12: h+=12
+            if ampm=='am' and h==12: h=0
             if h>23: continue
+            tz=(match.groupdict().get('pre_tz') or match.groupdict().get('post_tz') or '').lower()
             # An unlabelled hour is not necessarily UTC.
-            utc=suffix in ('utc','gmt','z')
+            utc=tz in ('utc','gmt','z')
             out.append({'hour':h,'minute':m,'utc':utc,'text':match.group(0)})
             occupied.append((match.start(),match.end()))
     return out
@@ -939,11 +1028,12 @@ def _temporal_claim_guard(quote, context, title, event):
     qclocks=_clock_candidates(q)
     cclocks=_clock_candidates(c)
     tclocks=_clock_candidates(title)
+    collision=bool(event.get('_same_day_nearby_collision'))
     # A headline can itself identify a *different* earthquake on the target day.
     if any(x['utc'] and _utc_clock_difference_minutes(x['hour'],x['minute'],event)
            > _EVENT_TIME_TOLERANCE_MINUTES for x in tclocks):
         return False,'headline_utc_time_differs_from_usgs_event'
-    if tclocks and not qclocks and not cclocks and not any(x['utc'] for x in tclocks):
+    if collision and tclocks and not qclocks and not cclocks and not any(x['utc'] for x in tclocks):
         return False,'headline_clock_timezone_unknown'
     if qclocks:
         # UTC clock in the numeric claim takes precedence over unrelated context clocks.
@@ -963,7 +1053,6 @@ def _temporal_claim_guard(quote, context, title, event):
     # sufficient grounds to reject a claim that has NO occurrence clock.
     # Distinctive locality + exact date + confirmed document are still required
     # by _PREVIOUS_CONTEXT_ANCHOR below. Do not silently turn uncertainty into certainty.
-    collision=bool(event.get('_same_day_nearby_collision'))
     unique_utc={(x['hour'],x['minute']) for x in cclocks if x['utc']}
     if len(unique_utc)>1:
         classification={_utc_clock_difference_minutes(h,m,event)
@@ -974,8 +1063,8 @@ def _temporal_claim_guard(quote, context, title, event):
         h,m=next(iter(unique_utc))
         if _utc_clock_difference_minutes(h,m,event)>_EVENT_TIME_TOLERANCE_MINUTES:
             return False,'context_utc_time_differs_from_usgs_event'
-    # A single undated/unzoned contextual clock is not strong enough to identify event.
-    if cclocks and not unique_utc:
+    # When a same-day competing event exists, an unzoned contextual clock is ambiguous.
+    if collision and cclocks and not unique_utc:
         return False,'context_clock_timezone_unknown'
     if collision and not qclocks and not cclocks and not tclocks:
         return True,'date_locality_only_nearby_event_exists'

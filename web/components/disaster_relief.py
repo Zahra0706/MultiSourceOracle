@@ -103,6 +103,11 @@ def render_disaster_relief(
     except Exception as exc:
         st.session_state.pop(PREVIEW_KEY, None)
         st.error(f"Relief contract unavailable: {exc}")
+        if "Relief deployment file missing" in str(exc):
+            st.info(
+                "Déploie le contrat Relief en local dans CMD avec :\n"
+                "`set PYTHONPATH=.` puis `python scripts\\deploy_local_relief.py`"
+            )
         return
 
     st.success("Connected to local Hardhat — Chain ID 31337")
@@ -268,9 +273,9 @@ def render_disaster_relief(
         label = labels.get(name, name)
 
         if passed:
-            st.write(f"✅ {label}")
+            st.write(f"[OK] {label}")
         else:
-            st.write(f"❌ {label}")
+            st.write(f"[FAIL] {label}")
 
     if eligibility["eligible"]:
         st.success("Earthquake eligible for relief payment.")
