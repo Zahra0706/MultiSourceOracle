@@ -3,6 +3,8 @@
 **MultiSourceOracle: An Evidence-Aware Platform for Multi-Source Consensus,
 NLP-Based Information Extraction and Blockchain Integration**
 
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24879768.svg)](https://doi.org/10.5281/zenodo.24879768)
+
 MultiSourceOracle is an academic, open-source research prototype that connects multi-source earthquake evidence to an Ethereum-compatible local blockchain. It discovers public Web and PDF reports for an event identified by the United States Geological Survey (USGS), extracts reported measurements using natural-language processing and a locally hosted Ollama language model, evaluates agreement across editorial publishers, and records sufficiently supported results only after a human reviewer has approved and digitally signed the evidence package. A separate parametric relief contract demonstrates a controlled test-ETH payment on Hardhat.
 
 > **Research prototype, not an operational disaster-relief service.** The system does not establish the identity of affected people, evaluate physical damage, certify the scientific independence of the underlying seismic measurements, or send real funds. Hardhat accounts and balances are local test data.
@@ -251,7 +253,7 @@ Web discovery may fail or be rate-limited; articles can duplicate an agency's me
 
 MultiSourceOracle is developed as an open-source research platform. The repository provides the source code, NLP pipeline, experimental methods, smart contracts, and instructions required to reproduce the software workflow.
 
-Reproducible experiments are associated with an identifiable Git revision, documented dependencies, and the evidence collected for each event. A persistent archival identifier (such as a Zenodo DOI) can be added when a versioned software release has been deposited.
+Reproducible experiments are associated with an identifiable Git revision, documented dependencies, and the evidence collected for each event. MultiSourceOracle v1.0.0 is permanently archived on Zenodo under DOI [10.5281/zenodo.24879768](https://doi.org/10.5281/zenodo.24879768). This archived release identifies the source-code version associated with the research software.
 
 Experimental results depend on the selected earthquake events, available Web sources, the locally installed Ollama model, and software configuration. The recorded dependency versions, event identifiers, evidence files, and experiment settings support repeatability; live retrieval can nevertheless produce different source sets over time.
 
@@ -274,9 +276,16 @@ If you use MultiSourceOracle in academic work or research, please cite the softw
   title  = {MultiSourceOracle: An Evidence-Aware Platform for Multi-Source Consensus, NLP-Based Information Extraction and Blockchain Integration},
   author = {Chokri, Zahrae and Badi, Yasmina and Razzouk, Majda and Hanine, Mohamed},
   year   = {2026},
-  url    = {https://github.com/Zahra0706/MultiSourceOracle}
+  version = {1.0.0},
+  doi    = {10.5281/zenodo.24879768},
+  url    = {https://doi.org/10.5281/zenodo.24879768}
 }
 ```
+The source code corresponding to MultiSourceOracle v1.0.0 is permanently archived on Zenodo.
+
+**DOI:** https://doi.org/10.5281/zenodo.24879768
+
+Please cite this archived software release when using MultiSourceOracle in academic or scientific work.
 
 ## License
 

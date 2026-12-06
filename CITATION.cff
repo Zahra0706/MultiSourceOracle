@@ -5,16 +5,20 @@ type: software
 
 title: "MultiSourceOracle: An Evidence-Aware Platform for Multi-Source Consensus, NLP-Based Information Extraction and Blockchain Integration"
 
+version: 1.0.0
+date-released: 2026-12-06
+doi: 10.5281/zenodo.24879768
+
 authors:
-  - family-names: Hanine
-    given-names: Mohamed
+
   - family-names: Chokri
     given-names: Zahrae
   - family-names: Badi
     given-names: Yasmina
   - family-names: Razzouk
     given-names: Majda
-  
+  - family-names: Hanine
+    given-names: Mohamed
 
 repository-code: "https://github.com/Zahra0706/MultiSourceOracle"
 
