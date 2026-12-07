@@ -3,7 +3,8 @@
 **MultiSourceOracle: An Evidence-Aware Platform for Multi-Source Consensus,
 NLP-Based Information Extraction and Blockchain Integration**
 
-[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24879768.svg)](https://doi.org/10.5281/zenodo.24879768)
+![Version](https://img.shields.io/badge/version-v1.0.1-blue)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
 MultiSourceOracle is an academic, open-source research prototype that connects multi-source earthquake evidence to an Ethereum-compatible local blockchain. It discovers public Web and PDF reports for an event identified by the United States Geological Survey (USGS), extracts reported measurements using natural-language processing and a locally hosted Ollama language model, evaluates agreement across editorial publishers, and records sufficiently supported results only after a human reviewer has approved and digitally signed the evidence package. A separate parametric relief contract demonstrates a controlled test-ETH payment on Hardhat.
 
@@ -113,7 +114,7 @@ Examine the local Hardhat test-ETH disbursement workflow, including eligibility 
 | `tests/`, `blockchain/test/` | Python and Hardhat tests. |
 | `outputs/` | **Local generated artifacts:** evidence, approvals, deployment metadata, transaction receipts (normally ignored by Git). |
 
-Published research should reference a specific Git release tag or commit to identify the corresponding source code.
+The v1.0.1 source is identified by the Git tag [`v1.0.1`](https://github.com/Zahra0706/MultiSourceOracle/tree/v1.0.1). Research citations should identify a specific software version or commit.
 
 ## Requirements
 
@@ -220,11 +221,11 @@ Coverage is capped at four publishers for this component. A ready consensus is s
 
 The experiment module compares **Single Source**, **Mean**, **Median**, **Majority Binned**, and **Proposed Robust** using the same admissible publisher votes and the USGS magnitude as reference. Per-event absolute error is $|\widehat{M} - M_{USGS}|$; mean absolute error (MAE) is computed across comparable events.
 
-In the documented initial evaluation of four real earthquake cases, the mean absolute error (MAE) was **0.00** for Single Source, Median, and Proposed Robust; **0.0875** for Mean; and **0.05** for Majority Binned. The proposed method classified **two of the four cases as consensus-ready**. These results are preliminary and do not establish a general accuracy advantage over the median. Outcomes may vary with the event sample and collected evidence.
+In the updated four-event pilot (USGS event IDs `us6000u18k`, `us6000u43g`, `us6000ue3p`, and `us6000aevl`), the reported MAE was **0.0750** for Single Source, Median, and Proposed Robust; **0.3107** for Mean; and **0.1250** for Majority Binned. **Three of the four events met the consensus admission criteria**. These are preliminary, sample-specific research results; the proposed estimator did not outperform the Single Source or Median baselines on this pilot. Reproduction of the non-robust baseline MAEs requires the recorded publisher-level votes and experiment configuration, which may differ from new live retrievals.
 
 ### Verified local workflow example
 
-A documented local demonstration used USGS event `us6000u43g`: consensus magnitude **7.0**, confidence **0.8875**, and **three** contributing publishers. After human approval, the event was independently verified in the Oracle contract. A local relief run then transferred **0.01 test ETH** at the **6.5** magnitude threshold and verified the `ReliefPaid` event and duplicate-payment protection. These transactions occurred on a local Hardhat chain (chain ID **31337**), not on Ethereum mainnet.
+A recorded local demonstration used USGS event `us6000u43g`: consensus magnitude **7.0**, confidence **0.8875**, and **three** contributing publishers. After human approval, the event was independently verified in the Oracle contract. A local relief run then transferred **0.01 test ETH** at the **6.5** magnitude threshold and verified the `ReliefPaid` event and duplicate-payment protection. These transactions occurred on a local Hardhat chain (chain ID **31337**), not on Ethereum mainnet. This demonstration and the updated four-event pilot use distinct saved analysis states. The pilot score of 95.00% (6/7 retained votes) is not attributed to the recorded local blockchain transaction.
 
 ## Testing
 
@@ -253,7 +254,7 @@ Web discovery may fail or be rate-limited; articles can duplicate an agency's me
 
 MultiSourceOracle is developed as an open-source research platform. The repository provides the source code, NLP pipeline, experimental methods, smart contracts, and instructions required to reproduce the software workflow.
 
-Reproducible experiments are associated with an identifiable Git revision, documented dependencies, and the evidence collected for each event. MultiSourceOracle v1.0.0 is permanently archived on Zenodo under DOI [10.5281/zenodo.24879768](https://doi.org/10.5281/zenodo.24879768). This archived release identifies the source-code version associated with the research software.
+Reproducible experiments are associated with an identifiable Git revision, documented dependencies, and the evidence collected for each event. Version **v1.0.1** updates the author metadata without changing the research implementation. The source snapshot is identified by Git tag [`v1.0.1`](https://github.com/Zahra0706/MultiSourceOracle/tree/v1.0.1).
 
 Experimental results depend on the selected earthquake events, available Web sources, the locally installed Ollama model, and software configuration. The recorded dependency versions, event identifiers, evidence files, and experiment settings support repeatability; live retrieval can nevertheless produce different source sets over time.
 
@@ -261,7 +262,7 @@ See the [Research Citation](#research-citation) section and [`CITATION.cff`](CIT
 
 ## Authors
 
-- **Zahrae Chokri** - [zahraechokrii@gmail.com](mailto:zahraechokrii@gmail.com)
+- **Zahra Chokri** - [zahraechokrii@gmail.com](mailto:zahraechokrii@gmail.com)
 - **Yasmina Badi** - [yasminabadi03@gmail.com](mailto:yasminabadi03@gmail.com)
 - **Majda Razzouk** - [mrazzouk233@gmail.com](mailto:mrazzouk233@gmail.com)
 - **Mohamed Hanine** - [hanine.m@ucd.ac.ma](mailto:hanine.m@ucd.ac.ma)
@@ -273,20 +274,13 @@ If you use MultiSourceOracle in academic work or research, please cite the softw
 
 ```bibtex
 @software{multisourceoracle2026,
-  title  = {MultiSourceOracle: An Evidence-Aware Platform for Multi-Source Consensus, NLP-Based Information Extraction and Blockchain Integration},
-  author = {Chokri, Zahrae and Badi, Yasmina and Razzouk, Majda and Hanine, Mohamed},
-  year   = {2026},
-  version = {1.0.0},
-  doi    = {10.5281/zenodo.24879768},
-  url    = {https://doi.org/10.5281/zenodo.24879768}
+  title   = {MultiSourceOracle: An Evidence-Aware Platform for Multi-Source Consensus, NLP-Based Information Extraction and Blockchain Integration},
+  author  = {Chokri, Zahra and Badi, Yasmina and Razzouk, Majda and Hanine, Mohamed},
+  year    = {2026},
+  version = {1.0.1},
+  url     = {https://github.com/Zahra0706/MultiSourceOracle/tree/v1.0.1}
 }
 ```
-The source code corresponding to MultiSourceOracle v1.0.0 is permanently archived on Zenodo.
-
-**DOI:** https://doi.org/10.5281/zenodo.24879768
-
-Please cite this archived software release when using MultiSourceOracle in academic or scientific work.
-
 ## License
 
 MultiSourceOracle is released under the **MIT License**.

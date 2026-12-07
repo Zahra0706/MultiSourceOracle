@@ -1,18 +1,16 @@
-
 cff-version: 1.2.0
 message: "If you use MultiSourceOracle in your research, please cite this software."
 type: software
 
 title: "MultiSourceOracle: An Evidence-Aware Platform for Multi-Source Consensus, NLP-Based Information Extraction and Blockchain Integration"
 
-version: 1.0.0
-date-released: 2026-12-06
-doi: 10.5281/zenodo.24879768
+version: 1.0.1
+date-released: 2026-12-07
 
 authors:
 
   - family-names: Chokri
-    given-names: Zahrae
+    given-names: Zahra
   - family-names: Badi
     given-names: Yasmina
   - family-names: Razzouk
