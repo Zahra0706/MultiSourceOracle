@@ -180,7 +180,7 @@ Keep the Hardhat node running. In a **second terminal**, return to the repositor
 
 ```powershell
 python -m scripts.deploy_local_oracle --blockchain-dir blockchain --minimum-confidence-bps 8000 --minimum-publishers 3
-python -m scripts.deploy_local_relief --project-root . --threshold-x10 65 --payout-eth 0.01 --fund-eth 1 --admin-index 0
+python -m scripts.deploy_local_relief --blockchain-dir blockchain --trigger-magnitude-x10 65 --payout-eth 0.01 --fund-eth 1 --account-index 0
 ```
 
 **Do not reuse an address from a previous Hardhat session.** A restarted in-memory node usually requires fresh deployment, and the relief contract must point to the Oracle currently deployed on that chain.
